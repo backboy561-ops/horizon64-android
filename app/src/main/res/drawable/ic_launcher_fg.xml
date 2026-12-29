@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Einstein ring -->
+    <path
+        android:strokeColor="#38E8FF"
+        android:strokeWidth="2.8"
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <!-- Tilted orbital ellipse -->
+    <path
+        android:strokeColor="#FFB347"
+        android:strokeWidth="2.0"
+        android:fillColor="#00000000"
+        android:pathData="M20,62 Q54,36 88,46 Q54,72 20,62 Z" />
+    <!-- Event horizon core -->
+    <path
+        android:fillColor="#000000"
+        android:strokeColor="#7CF6FF"
+        android:strokeWidth="1.5"
+        android:pathData="M54,54m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    <!-- Spacecraft dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M78,43l5,3l-5,3l1.5,-3z" />
+</vector>
