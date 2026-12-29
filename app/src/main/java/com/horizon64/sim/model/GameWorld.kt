@@ -48,12 +48,22 @@ class GameWorld {
     // Ship dynamic state (IEEE 754 float64)
     var shipPos: Vec2d = Vec2d.ZERO
     var shipVel: Vec2d = Vec2d.ZERO
+    var shipAltZ: Double = 0.0
+    var shipVelZ: Double = 0.0
     var shipAngleRad: Double = 0.0
+    var shipPitchRad: Double = 0.0
     var shipAngVelRad: Double = 0.0
+
+    val shipPos3d: com.horizon64.sim.physics.Vec3d
+        get() = com.horizon64.sim.physics.Vec3d(shipPos.x, shipAltZ, shipPos.y)
+
+    fun bodyPos3d(b: CelestialBody): com.horizon64.sim.physics.Vec3d =
+        com.horizon64.sim.physics.Vec3d(b.pos.x, b.zElevationM, b.pos.y)
 
     // Player controls
     var inputThrust: Double = 0.0     // [0..1]
-    var inputTurn: Double = 0.0       // [-1..1]
+    var inputTurn: Double = 0.0       // [-1..1] yaw
+    var inputPitch: Double = 0.0      // [-1..1] pitch (3D vertical climb/dive)
     var inputRcsX: Double = 0.0       // [-1..1] local forward/back
     var inputRcsY: Double = 0.0       // [-1..1] local left/right
     var miningActive: Boolean = false
@@ -110,8 +120,12 @@ class GameWorld {
         credits = if (mode == GameMode.CREATIVE) 999_999 else 350
         inputThrust = 0.0
         inputTurn = 0.0
+        inputPitch = 0.0
         inputRcsX = 0.0
         inputRcsY = 0.0
+        shipAltZ = 0.0
+        shipVelZ = 0.0
+        shipPitchRad = 0.0
         miningActive = false
         scanningActive = false
         sasMode = SasMode.OFF
@@ -237,7 +251,8 @@ class GameWorld {
                 atmosphereHeightM = 2_400.0,
                 ringInnerR = 7_600.0,
                 ringOuterR = 13_400.0,
-                parentId = star.id
+                parentId = star.id,
+                axialTiltDeg = 23f
             )
         }
 
@@ -258,7 +273,8 @@ class GameWorld {
                     colorCore = if (isIce) 0xFF8BE2FF.toInt() else 0xFFA49B92.toInt(),
                     colorGlow = if (isIce) 0xFF39C6FF.toInt() else 0xFF6B6258.toInt(),
                     parentId = star.id,
-                    resourceUnits = 1800.0 + i * 400.0
+                    resourceUnits = 1800.0 + i * 400.0,
+                    zElevationM = ((i % 3) - 1) * 900.0
                 )
             }
         }
@@ -297,7 +313,8 @@ class GameWorld {
                 colorGlow = 0xFF29D9FF.toInt(),
                 hiddenAnomalyGravityOffset = 42.0, // detectable via check-back g != theta*c^2/r
                 parentId = star.id,
-                radiationIntensity = 2.4
+                radiationIntensity = 2.4,
+                axialTiltDeg = 32f
             )
         }
 
@@ -318,7 +335,8 @@ class GameWorld {
                 colorGlow = 0xFF9C6BFF.toInt(),
                 hiddenAnomalyGravityOffset = 0.0,
                 parentId = star.id,
-                radiationIntensity = 1.6
+                radiationIntensity = 1.6,
+                axialTiltDeg = 18f
             )
         }
 
@@ -461,6 +479,17 @@ class GameWorld {
                 shipAngVelRad *= (1.0 - (dt * 0.12).coerceAtMost(0.5))
             }
             shipAngleRad += shipAngVelRad * dt
+
+            // 3D pitch & vertical elevation control
+            if (abs(inputPitch) > 0.05) {
+                shipPitchRad = (shipPitchRad + inputPitch * 1.15 * dt).coerceIn(-1.15, 1.15)
+            }
+            if (canThrust && inputThrust > 0.01 && abs(shipPitchRad) > 0.02) {
+                val vzAccel = sin(shipPitchRad) * (props.totalThrustN * inputThrust / props.totalMassKg) * 0.65
+                shipVelZ += vzAccel * dt
+            }
+            shipVelZ *= (1.0 - (dt * 0.15).coerceAtMost(0.4))
+            shipAltZ = (shipAltZ + shipVelZ * dt).coerceIn(-18_000.0, 18_000.0)
 
             // 4. Collisions, horizon collapse (r < r_s), docking
             handleBodyInteractions(dt)

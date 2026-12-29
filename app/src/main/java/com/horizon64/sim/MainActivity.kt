@@ -21,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import com.horizon64.sim.audio.VacuumAudioEngine
+import com.horizon64.sim.gl.CameraMode3D
+import com.horizon64.sim.gl.HorizonGLSurfaceView
 import com.horizon64.sim.model.BodyType
 import com.horizon64.sim.model.ChallengeScenario
 import com.horizon64.sim.model.GameMode
@@ -28,14 +30,17 @@ import com.horizon64.sim.model.GameWorld
 import com.horizon64.sim.model.ModuleCatalog
 import com.horizon64.sim.model.SasMode
 import com.horizon64.sim.physics.PhysicsConstants
+import com.horizon64.sim.ui.CockpitOverlayView
 
 class MainActivity : Activity() {
 
     private lateinit var world: GameWorld
     private lateinit var audio: VacuumAudioEngine
-    private lateinit var surfaceView: HorizonSurfaceViewBridge
+    private lateinit var glView: HorizonGLSurfaceView
+    private lateinit var overlayView: CockpitOverlayView
 
     private lateinit var statusStrip: TextView
+    private lateinit var btnCam: Button
     private lateinit var btnSas: Button
     private lateinit var btnWarp: Button
     private lateinit var btnMine: Button
@@ -57,15 +62,31 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
         }
 
-        val gameView = com.horizon64.sim.ui.HorizonSurfaceView(
+        overlayView = CockpitOverlayView(this, world)
+
+        glView = HorizonGLSurfaceView(
             context = this,
             world = world,
             audio = audio,
-            onStateTick = { runOnUiThread { refreshHud() } }
+            onLabelsUpdated = { labels ->
+                overlayView.labels = labels
+                overlayView.cameraMode = glView.renderer3D.cameraMode
+                runOnUiThread {
+                    overlayView.invalidate()
+                    refreshHud()
+                }
+            }
         )
-        surfaceView = HorizonSurfaceViewBridge(gameView)
+
         root.addView(
-            gameView,
+            glView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        root.addView(
+            overlayView,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -78,10 +99,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
-        topRightBar.addView(hudButton("MAP") { gameView.setMapZoom() })
-        topRightBar.addView(hudButton("SHIP") { gameView.focusOnShip(false) })
-        topRightBar.addView(hudButton("+") { gameView.adjustZoom(1.45) })
-        topRightBar.addView(hudButton("-") { gameView.adjustZoom(0.68) })
+        btnCam = hudButton("3D CHASE") {
+            val mode = glView.cycleCameraMode()
+            btnCam.text = mode.label
+            overlayView.cameraMode = mode
+        }
+        topRightBar.addView(btnCam)
+        topRightBar.addView(hudButton("+") { glView.adjustZoom(true) })
+        topRightBar.addView(hudButton("-") { glView.adjustZoom(false) })
         btnWarp = hudButton("1x") { cycleWarp() }
         topRightBar.addView(btnWarp)
         topRightBar.addView(hudButton("BUILD") { showShipBuilderDialog() })
@@ -100,7 +125,7 @@ class MainActivity : Activity() {
         // Bottom-center diegetic status strip
         statusStrip = TextView(this).apply {
             typeface = Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             setTextColor(Color.rgb(160, 232, 255))
             background = panelBg(Color.argb(170, 5, 14, 28), Color.argb(130, 56, 232, 255))
             setPadding(dp(10), dp(4), dp(10), dp(4))
@@ -112,16 +137,16 @@ class MainActivity : Activity() {
         ).apply { setMargins(0, 0, 0, dp(8)) }
         root.addView(statusStrip, stripLp)
 
-        // Bottom-left flight control pad (RCS Turn + Throttle)
+        // Bottom-left 3D flight control pad (Throttle + Yaw + Pitch + RCS)
         val leftPad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = panelBg(Color.argb(145, 5, 14, 28), Color.argb(110, 56, 232, 255))
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val throttleLabel = TextView(this).apply {
-            text = "THRUST"
+            text = "THRUST 3D (DRAG=ORBIT, PINCH=ZOOM)"
             typeface = Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
             setTextColor(Color.rgb(255, 193, 7))
         }
         thrustSeek = SeekBar(this).apply {
@@ -138,6 +163,8 @@ class MainActivity : Activity() {
         val rcsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         rcsRow.addView(holdButton("↺") { down -> world.inputTurn = if (down) -1.0 else 0.0 })
         rcsRow.addView(holdButton("↻") { down -> world.inputTurn = if (down) 1.0 else 0.0 })
+        rcsRow.addView(holdButton("▲") { down -> world.inputPitch = if (down) 1.0 else 0.0 })
+        rcsRow.addView(holdButton("▼") { down -> world.inputPitch = if (down) -1.0 else 0.0 })
         rcsRow.addView(holdButton("RCS+") { down -> world.inputRcsX = if (down) 1.0 else 0.0 })
         rcsRow.addView(holdButton("BRK") { down -> world.inputRcsX = if (down) -1.0 else 0.0 })
         rcsRow.addView(hudButton("CUT") {
@@ -145,7 +172,7 @@ class MainActivity : Activity() {
             world.inputThrust = 0.0
         })
         leftPad.addView(throttleLabel)
-        leftPad.addView(thrustSeek, LinearLayout.LayoutParams(dp(230), dp(26)))
+        leftPad.addView(thrustSeek, LinearLayout.LayoutParams(dp(265), dp(26)))
         leftPad.addView(rcsRow)
 
         val leftLp = FrameLayout.LayoutParams(
@@ -197,12 +224,12 @@ class MainActivity : Activity() {
         super.onResume()
         hideSystemBars()
         audio.start()
-        surfaceView.start()
+        glView.onResume()
     }
 
     override fun onPause() {
         super.onPause()
-        surfaceView.stop()
+        glView.onPause()
         audio.stop()
     }
 
@@ -249,7 +276,7 @@ class MainActivity : Activity() {
     private fun refreshHud() {
         val p = world.ship.props
         val modeTag = if (world.mode == GameMode.CREATIVE) "KREATIF" else "SURVIVAL"
-        statusStrip.text = "[$modeTag] FUEL:${"%.0f".format(world.ship.fuelKg)}/${"%.0f".format(p.fuelCapacityKg)}  " +
+        statusStrip.text = "[$modeTag 3D] FUEL:${"%.0f".format(world.ship.fuelKg)}/${"%.0f".format(p.fuelCapacityKg)}  " +
             "ICE:${"%.0f".format(world.ship.iceKg)}  MIN:${"%.0f".format(world.ship.mineralKg)}  " +
             "O2:${"%.0f".format(world.ship.oxygenPct)}%  PWR:${"%.0f".format(p.netPowerWatts)}W  " +
             "HULL:${"%.0f".format(world.ship.hullIntegrityPct())}%"
@@ -265,10 +292,19 @@ class MainActivity : Activity() {
         btnCreative.visibility = if (world.mode == GameMode.CREATIVE) View.VISIBLE else View.GONE
     }
 
+    private fun resetCameraChase() {
+        glView.renderer3D.cameraMode = CameraMode3D.CHASE_3D
+        glView.renderer3D.camYawOffsetDeg = 0f
+        glView.renderer3D.camPitchDeg = 22f
+        glView.renderer3D.camDistanceM = 65.0
+        btnCam.text = CameraMode3D.CHASE_3D.label
+        overlayView.cameraMode = CameraMode3D.CHASE_3D
+    }
+
     private fun showMenuDialog() {
         val items = arrayOf(
-            "Mulai Survival: Eksplorasi Bebas",
-            "Mulai Kreatif: Sandbox Bebas (GOD Tools)",
+            "Mulai Survival 3D: Eksplorasi Bebas",
+            "Mulai Kreatif 3D: Sandbox Bebas (GOD Tools)",
             "Skenario 1: Ambang Spin-Shedding (0.94)",
             "Skenario 2: Ketapel Lensa & Anomali",
             "Skenario 3: Dead-Engine Capture (Aerobrake)",
@@ -276,28 +312,28 @@ class MainActivity : Activity() {
             "Perbaiki & Isi Ulang (Stasiun)"
         )
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("HORIZON-64 // MENU")
+            .setTitle("HORIZON-64 3D // MENU")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> {
                         world.resetWorld(ChallengeScenario.SANDBOX, GameMode.SURVIVAL)
-                        surfaceView.focusShip(false)
+                        resetCameraChase()
                     }
                     1 -> {
                         world.resetWorld(ChallengeScenario.SANDBOX, GameMode.CREATIVE)
-                        surfaceView.focusShip(false)
+                        resetCameraChase()
                     }
                     2 -> {
                         world.resetWorld(ChallengeScenario.CRITICAL_SPIN, GameMode.SURVIVAL)
-                        surfaceView.focusShip(false)
+                        resetCameraChase()
                     }
                     3 -> {
                         world.resetWorld(ChallengeScenario.BLIND_FLY_ANOMALY, GameMode.SURVIVAL)
-                        surfaceView.focusShip(false)
+                        resetCameraChase()
                     }
                     4 -> {
                         world.resetWorld(ChallengeScenario.DEAD_ENGINE_CAPTURE, GameMode.SURVIVAL)
-                        surfaceView.focusShip(false)
+                        resetCameraChase()
                     }
                     5 -> {
                         world.paused = !world.paused
@@ -532,7 +568,7 @@ class MainActivity : Activity() {
         refreshGrid()
 
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("KONSTRUKSI MODULAR (CoM & TORSI f64)")
+            .setTitle("KONSTRUKSI MODULAR 3D (CoM & TORSI)")
             .setView(container)
             .setPositiveButton("Selesai", null)
             .show()
@@ -540,14 +576,14 @@ class MainActivity : Activity() {
 
     private fun hudButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
         text = label
-        textSize = 10f
+        textSize = 9.5f
         typeface = Typeface.MONOSPACE
         setTextColor(Color.WHITE)
         minWidth = 0
         minimumWidth = 0
         minHeight = 0
         minimumHeight = 0
-        setPadding(dp(8), dp(5), dp(8), dp(5))
+        setPadding(dp(7), dp(5), dp(7), dp(5))
         background = panelBg(Color.argb(185, 10, 26, 46), Color.argb(160, 56, 232, 255))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -575,10 +611,4 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
-
-    private class HorizonSurfaceViewBridge(val view: com.horizon64.sim.ui.HorizonSurfaceView) {
-        fun start() = view.startLoop()
-        fun stop() = view.stopLoop()
-        fun focusShip(close: Boolean) = view.focusOnShip(close)
-    }
 }

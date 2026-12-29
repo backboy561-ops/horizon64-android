@@ -172,4 +172,14 @@ class PhysicsEngineTest {
         val eFinal = PhysicsEngine.specificOrbitalEnergy(vel.length(), M, pos.length())
         assertRelClose(e0, eFinal, 1e-8, "Verlet energy conservation over 10k steps")
     }
+
+    @Test
+    fun verifyVec3dFloatingOriginPrecision() {
+        val farOrigin = com.horizon64.sim.physics.Vec3d(1.5e11, 2.5e9, -8.2e10) // ~1 AU scale
+        val ship = farOrigin + com.horizon64.sim.physics.Vec3d(12.5, -3.25, 4.75)
+        val rel = ship - farOrigin
+        assertRelClose(12.5, rel.x, 1e-12, "Vec3d floating-origin x")
+        assertRelClose(-3.25, rel.y, 1e-12, "Vec3d floating-origin y")
+        assertRelClose(4.75, rel.z, 1e-12, "Vec3d floating-origin z")
+    }
 }

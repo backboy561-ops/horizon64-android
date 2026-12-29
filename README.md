@@ -1,10 +1,16 @@
-# HORIZON-64 (Android)
+# HORIZON-64 (Android — 3D OpenGL ES & `float64`)
 
-Game simulasi sandbox luar angkasa **2.5D top-down** untuk Android berbasis fisika orbital terverifikasi **IEEE 754 `float64` (`Double`)** tanpa loading screen, dengan konstruksi wahana modular dan mesin gravitasi berbasis kesetaraan konstanta:
+Game simulasi sandbox luar angkasa **3D OpenGL ES 2.0** untuk Android berbasis fisika orbital terverifikasi **IEEE 754 `float64` (`Double`)** tanpa loading screen, dengan konstruksi wahana modular, shader **gravitational lensing `alpha = 4*theta`**, audio vakum, dan mesin gravitasi berbasis kesetaraan konstanta:
 
 $$X = \frac{4}{3}\pi G = 2{,}7957242463805802 \times 10^{-10}\ \text{m}^3/(\text{kg}\cdot\text{s}^2)$$
 
-## Fitur Utama
+## Unduh APK
+- **v2.0.0-3d (Terbaru — 3D OpenGL ES):** `releases/HORIZON-64-v2.0.0-3d-debug.apk`
+- **v1.0.0 (2.5D top-down):** `releases/HORIZON-64-v1.0.0-debug.apk`
+
+## Fitur Utama (v2.0.0-3d)
+- **3 Kamera 3D Interaktif:** `3D CHASE` (drag untuk orbit, pinch untuk zoom, double-tap reset), `KOKPIT 3D` (*first-person* diegetik), dan `PETA 3D` (tata surya penuh).
+- **Shader GLSL 3D & Lensing GPU:** 1.600 bintang 3D dibelokkan langsung di GPU oleh `alpha = 4*theta` dari Bintang Neutron & Black Hole (`3X`), pencahayaan kontras tinggi `SOL-X`, atmosfer *Fresnel aerobraking*, cincin raksasa gas miring 23°, disk akresi, serta *relativistic polar jets*.
 
 - **Mesin Fisika IEEE 754 `float64` Terverifikasi** (`com.horizon64.sim.physics`):
   - Pemisahan ketat jari-jari fisik tetap **`R`** dan jarak radial/orbit **`r`**.

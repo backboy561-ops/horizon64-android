@@ -45,7 +45,9 @@ class CelestialBody(
     var scanned: Boolean = false,
     var scanProgress: Double = 0.0,
     var rotationRad: Double = 0.0,
-    val radiationIntensity: Double = 0.0
+    val radiationIntensity: Double = 0.0,
+    val zElevationM: Double = 0.0,
+    val axialTiltDeg: Float = 0f
 ) {
     val massKg: Double
         get() = PhysicsEngine.massFromDensityAndRadius(rhoSurface, fixedRadiusR)
